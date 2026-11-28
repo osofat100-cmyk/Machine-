@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""
+Runs the professional-grade trader (pro/PLAN.md) against mixed/hourly_server.py, one hour at a time. The server is
+the only program that opens the sealed data; this harness only sees what the server hands out, hour by hour.
+
+  - Before the first hour, the trader is told the daily history that ends the day before the server's data starts
+    (data/dev/daily, last day 17 Aug 2026 for the sealed run). The 20 coins are picked on the month end before.
+  - Each hour it keeps the latest closes. After the 23:00 hour of a UTC day it tells the trader that day's closes,
+    and the trader decides. Coin orders fill at the next hour's open. A SPY order waits until the server says the
+    stock market is about to open. One extra decision is made at the first hour of trading.
+  - A local copy of the account is rebuilt from every fill and must equal the server's account to the cent.
+
+    python3 pro/harness.py dev      development check: 8 Feb - 17 Aug 2026 from data/dev/hourly
+    python3 pro/harness.py sealed   the sealed test, once: needs pro/locked.json, refuses to run twice
+"""
+import csv
+import http.client
+import json
+import os
+import socket
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import backtest as B  # noqa: E402
+import strategy as S  # noqa: E402
+from account import Account  # noqa: E402
+from trader import Pro  # noqa: E402
+
+RUNS = {
+    "sealed": {"folder": None, "hist_end": "2026-08-17", "pick_day": "2026-07-31", "start_at": "2026-08-25 00:00",
+               "env": {}},
+    "dev": {"folder": os.path.join(ROOT, "data", "dev", "hourly"), "hist_end": "2026-01-31", "pick_day": "2026-01-31",
+            "start_at": "2026-02-08 00:00", "env": {"START": "2026-02-01 00:00", "END": "2026-08-18 00:00"}},
+}
+
+
+class Server:
+    def __init__(self, folder, env):
+        self.env = dict(os.environ, **env)
+        self.env.pop("FOLDER", None)
+        if folder:
+            self.env["FOLDER"] = folder
+
+    def __enter__(self):
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        self.proc = subprocess.Popen([sys.executable, os.path.join(ROOT, "mixed", "hourly_server.py"), "--port",
+                                      str(port)], stdout=subprocess.PIPE, text=True, env=self.env)
+        line = self.proc.stdout.readline()
+        if not line.startswith("ready"):
+            self.proc.kill()
+            raise RuntimeError(line)
+        print(line.strip(), flush=True)
+        self.conn = http.client.HTTPConnection("127.0.0.1", port, timeout=300)
+        return self
+
+    def next(self, orders):
+        self.conn.request("POST", "/next", json.dumps({"orders": orders}), {"Content-Type": "application/json"})
+        return json.loads(self.conn.getresponse().read())
+
+    def __exit__(self, *exc):
+        self.conn.close()
+        self.proc.terminate()
+        self.proc.wait(timeout=30)
+
+
+def spy_history(hist_end):
+    """SPY sessions up to hist_end for the signals: dividend-adjusted closes rescaled so the last one equals the
+    last unadjusted close (only dividends already paid are used), and the T-bill rate on the same sessions."""
+    spy = B.load_spy()
+    spy = spy[spy.index <= hist_end]
+    k = spy["raw_close"].iloc[-1] / spy["sig"].iloc[-1]
+    return list(spy["sig"] * k), list(spy["bill"])
+
+
+def warm_up(hist_end, pick_day, universe=None):
+    """A trader that has been told every day up to hist_end. The universe is picked at the end of pick_day
+    (or given) and then kept; the volume rule is off from then on, as in the sealed run."""
+    coins = B.load_daily()
+    pro = Pro(monthly=False)
+    first = min(df.index[0] for df in coins.values())
+    spy_sig, spy_bill = spy_history(hist_end)
+    sessions = B.load_spy()
+    sessions = list(sessions.index[sessions.index <= hist_end])
+    early = [i for i, d in enumerate(sessions) if d < first]
+    pro.spy, pro.bill = [spy_sig[i] for i in early], [spy_bill[i] for i in early]
+    at = {d: i for i, d in enumerate(sessions)}
+    closes = {s: df["close"].to_dict() for s, df in coins.items()}
+    vols = {s: df["volume"].to_dict() for s, df in coins.items()}
+    for day in B.days(first, hist_end):
+        feed = {s: (closes[s][day], vols[s].get(day, 0.0)) for s in coins
+                if day in closes[s] and closes[s][day] == closes[s][day]}
+        i = at.get(day)
+        pro.end_day(day, feed, spy_sig[i] if i is not None else None, spy_bill[i] if i is not None else None)
+        if day == pick_day:
+            picked = list(universe) if universe is not None else S.pick_universe(
+                {s: {"closes": c.closes, "volumes": c.volumes} for s, c in pro.coins.items()}, pro.slots)
+            pro.freeze(picked)
+    return pro, picked, spy_bill[-1]
+
+
+def run(name, universe=None, out_tag=None):
+    cfg = RUNS[name]
+    tag = out_tag or name
+    result_path = os.path.join(HERE, f"{tag}_result.json")
+    if name == "sealed":
+        lock = os.path.join(HERE, "locked.json")
+        if not os.path.exists(lock):
+            raise SystemExit("pro/locked.json is missing: lock the settings before the sealed run")
+        if os.path.exists(result_path):
+            raise SystemExit("the sealed run has already been done (pro/sealed_result.json exists)")
+        universe = json.load(open(lock))["universe"]
+    pro, picked, bill = warm_up(cfg["hist_end"], cfg["pick_day"], universe)
+    print(f"universe ({len(picked)}): {', '.join(picked)}", flush=True)
+    mirror = Account(1000.0, 0.0005)
+    start_at = cfg["start_at"]
+    orders, sent, pending_spy = {}, [], None
+    session_days, hours, biggest = set(), [], {}
+    btc_sent = spy_sent = False
+    last_day, last_close, ended = None, {}, set()
+    prev_close = {}
+    with Server(cfg["folder"], cfg["env"]) as srv:
+        while True:
+            out = srv.next(orders)
+            if out.get("done"):
+                break
+            st = out["step"]
+            t, close, opn = st["time"], st["close"], st["open"]
+            # ---- the orders sent last hour have filled (or were refused): rebuild the account locally ----
+            for o in sorted(sent, key=lambda o: o["action"] != "SELL"):
+                s = o["symbol"]
+                px = opn.get(s)
+                ok = (mirror.sell(s, o["fraction"], px, t) if o["action"] == "SELL" else
+                      mirror.buy(s, o["dollars"], px, t)) if px is not None else False
+                if ok:
+                    pro.filled(o)
+                elif s == "SPY" and px is None:
+                    pending_spy = pending_spy or o          # market was closed after all: keep waiting
+            acc = out["accounts"].get("pro", {"cash": 1000.0, "shares": {}, "value": 1000.0})
+            assert abs(acc["cash"] - mirror.cash) < 1e-6, (t, acc["cash"], mirror.cash)
+            assert set(acc["shares"]) == set(mirror.shares), (t, set(acc["shares"]) ^ set(mirror.shares))
+            assert all(abs(acc["shares"][s] - mirror.shares[s]) <= 1e-9 * max(1.0, abs(mirror.shares[s]))
+                       for s in mirror.shares), t
+            assert abs(acc.get("value", 1000.0) - mirror.equity(close)) < 1e-6, t
+            orders, sent = {}, []
+            if st["stock_market_open"]:
+                session_days.add(t[:10])
+            for s in pro.universe:                           # data-quality note: biggest one-hour move per coin
+                if s in prev_close and prev_close[s] > 0 and close.get(s, 0) > 0:
+                    m = max(close[s] / prev_close[s], prev_close[s] / close[s])
+                    biggest[s] = max(biggest.get(s, 1.0), m)
+            prev_close = {s: close[s] for s in pro.universe if s in close}
+            if out["last_step"]:
+                hours.append(hour_row(t, out, mirror, close))
+                break
+            decide = False
+            if last_day is not None and t[:10] != last_day and last_day not in ended:
+                # the 23:00 hour of the day before was missing from the data: end that day now, one hour late
+                ended.add(last_day)
+                pro.end_day(last_day, {s: (last_close[s], None) for s in pro.frozen if s in last_close},
+                            last_close["SPY"] if last_day in session_days else None,
+                            bill if last_day in session_days else None)
+                decide = t >= start_at
+            last_day, last_close = t[:10], close
+            if t[11:] == "23:00":                            # the UTC day has ended: tell the trader
+                day = t[:10]
+                ended.add(day)
+                feed = {s: (close[s], None) for s in pro.frozen if s in close}
+                pro.end_day(day, feed, close["SPY"] if day in session_days else None,
+                            bill if day in session_days else None)
+                decide = t >= start_at
+            if t == start_at:
+                decide = True
+            if t >= start_at:
+                if not btc_sent:
+                    orders["btc_hold"] = [{"action": "BUY", "symbol": "BTC-USD", "all": True}]
+                    btc_sent = True
+                if not spy_sent and st["stock_market_open"]:
+                    orders["spy_hold"] = [{"action": "BUY", "symbol": "SPY", "all": True}]
+                    spy_sent = True
+                hours.append(hour_row(t, out, mirror, close))
+            if decide:
+                values = mirror.values(close)
+                planned, _ = pro.orders(values, mirror.cash + sum(values.values()))
+                spy_orders = [o for o in planned if o["symbol"] == "SPY"]
+                pending_spy = spy_orders[0] if spy_orders else None
+                sent = [o for o in planned if o["symbol"] != "SPY"]
+            if pending_spy is not None and st["stock_market_open"] and t >= start_at:
+                sent.append(pending_spy)
+                pending_spy = None
+            if sent:
+                orders["pro"] = [{"action": o["action"], "symbol": o["symbol"],
+                                  **({"fraction": o["fraction"]} if o["action"] == "SELL" else
+                                     {"dollars": o["dollars"], "add": True})} for o in sent]
+        final = out
+    acc = final["accounts"]
+    with open(os.path.join(HERE, f"{tag}_hours.csv"), "w", newline="") as f:
+        w = csv.DictWriter(f, ["time", "value", "cash", "coins", "spy", "btc_hold", "spy_hold"])
+        w.writeheader()
+        w.writerows(hours)
+    with open(os.path.join(HERE, f"{tag}_trades.csv"), "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["time", "symbol", "action", "dollars", "cost"])
+        w.writerows([(a, b, c, f"{d:.6f}", f"{e:.8f}") for a, b, c, d, e in mirror.log])
+    result = {"run": name, "universe": picked, "start_at": start_at, "last_hour": hours[-1]["time"],
+              "final": {k: round(v.get("value", 0.0), 2) for k, v in acc.items()},
+              "trades": mirror.trades, "costs": round(mirror.costs, 2),
+              "biggest_one_hour_move": {s: round(m, 3) for s, m in sorted(biggest.items(), key=lambda kv: -kv[1])[:5]}}
+    with open(result_path, "w") as f:
+        json.dump(result, f, indent=1)
+    print(json.dumps(result["final"]), f"trades {mirror.trades}, costs ${mirror.costs:.2f}", flush=True)
+    return result
+
+
+def hour_row(t, out, mirror, close):
+    acc = out["accounts"]
+    val = mirror.values(close)
+    return {"time": t, "value": f"{mirror.cash + sum(val.values()):.2f}", "cash": f"{mirror.cash:.2f}",
+            "coins": f"{sum(v for s, v in val.items() if s != 'SPY'):.2f}", "spy": f"{val.get('SPY', 0.0):.2f}",
+            "btc_hold": f"{acc.get('btc_hold', {}).get('value', 1000.0):.2f}",
+            "spy_hold": f"{acc.get('spy_hold', {}).get('value', 1000.0):.2f}"}
+
+
+if __name__ == "__main__":
+    run(sys.argv[1] if len(sys.argv) > 1 else "dev")

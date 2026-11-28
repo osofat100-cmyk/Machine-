@@ -119,6 +119,21 @@ development data; `SELL` with a `fraction`; `BUY` with `add` to top up a holding
 - Neither of these is proof of skill. The verdict on skill comes from E1 and E2: the 95% range of the Sharpe ratio
   must lie above zero and the random-timing test must give p below 0.05. Otherwise the verdict is "no proven edge".
 
+## Amendments (all made on 28 Nov 2026, before the sealed run, from development data only)
+
+1. **Data hygiene.** Yahoo's daily data for smaller coins contains impossible values (prices of zero; one-day
+   changes of 100x to 680,000x where a ticker was reused or re-denominated). The largest real one-day change among
+   liquid coins in the development data is 5.3x. Rule added: a coin is not eligible if, in the last 365 days, any
+   close was zero or negative or any one-day change was more than a factor of 10 either way. A missing day carries
+   the previous close with zero volume.
+2. **Month-end return in the sealed run.** In the paper a coin dropped by the daily rule is looked at again at the
+   next monthly pick. The sealed run cannot re-pick (no volume), so at each month end the 31 Jul list is restored
+   for coins whose data is clean, and the daily price-change rule continues from there.
+3. **Missing hour.** If the server has no 23:00 hour on some day, that day is closed at the next hour instead.
+4. **First trade.** The extra decision at the start is made at the first trading hour (25 Aug 00:00), so its orders
+   fill at the 01:00 open, the same hour as the AI teams' first orders and the Bitcoin benchmark.
+5. **Trade list.** Saved with dollar amounts and costs only, no prices.
+
 ## Order of work
 
 1. Commit this plan and the research note.

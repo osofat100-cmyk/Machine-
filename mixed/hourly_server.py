@@ -13,6 +13,9 @@ News: crypto and stock headlines, each handed out only once its real publication
 Account: orders sent with a request fill in the hour that request returns (coins at that hour's open). BUY with
 "split" spends the cash evenly over the empty slots (10 slots, coins and stocks together); SELL sells the whole
 holding; 0.05% of every amount bought or sold.
+Additions for pro/harness.py (nothing changes for orders without them): SELL with "fraction" sells that part of the
+holding; BUY with "add" tops up a holding already owned; the FOLDER setting serves another folder of the same
+layout (development data).
 """
 import argparse
 import csv
@@ -23,7 +26,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from zoneinfo import ZoneInfo
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FOLDER = os.path.join(ROOT, "data", "sealed", "hourly")
+FOLDER = os.environ.get("FOLDER") or os.path.join(ROOT, "data", "sealed", "hourly")   # FOLDER: same layout, e.g. data/dev/hourly
 START = os.environ.get("START", "2026-08-18 00:00")
 END = os.environ.get("END", "2026-11-23 21:00")
 COST, SLOTS = 0.0005, 10
@@ -154,12 +157,18 @@ class Exchange:
                     if s not in a["shares"]:
                         refused.setdefault(name, []).append({**od, "why": "not owned"})
                         continue
-                    got = a["shares"].pop(s) * px
+                    frac = od.get("fraction")               # optional: sell only this fraction of the holding
+                    if frac is None or float(frac) >= 1.0:
+                        qty = a["shares"].pop(s)
+                    else:
+                        qty = a["shares"][s] * max(0.0, float(frac))
+                        a["shares"][s] -= qty
+                    got = qty * px
                     a["cash"] += got * (1 - COST)
                     a["costs"] += got * COST
                     a["trades"] += 1
                 elif act == "BUY":
-                    if s in a["shares"]:
+                    if s in a["shares"] and not od.get("add"):   # "add": top up a holding already owned
                         refused.setdefault(name, []).append({**od, "why": "already owned"})
                         continue
                     if od.get("dollars") is not None:          # a chosen amount (never more than the cash there is)
@@ -171,7 +180,7 @@ class Exchange:
                     if spend < 1.0:
                         refused.setdefault(name, []).append({**od, "why": "no cash left"})
                         continue
-                    a["shares"][s] = spend / px
+                    a["shares"][s] = a["shares"].get(s, 0.0) + spend / px
                     a["cash"] -= spend * (1 + COST)
                     a["costs"] += spend * COST
                     a["trades"] += 1
