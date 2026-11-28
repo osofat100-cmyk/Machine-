@@ -113,7 +113,11 @@ def run(name, universe=None, out_tag=None):
             raise SystemExit("pro/locked.json is missing: lock the settings before the sealed run")
         if os.path.exists(result_path):
             raise SystemExit("the sealed run has already been done (pro/sealed_result.json exists)")
-        universe = json.load(open(lock))["universe"]
+        locked = json.load(open(lock))
+        import lock as L                                    # the code must be the code that was locked
+        if L.fingerprint() != locked["code_sha256"]:
+            raise SystemExit("the code changed after pro/locked.json was written: lock again before the sealed run")
+        universe = locked["universe"]
     pro, picked, bill = warm_up(cfg["hist_end"], cfg["pick_day"], universe)
     print(f"universe ({len(picked)}): {', '.join(picked)}", flush=True)
     mirror = Account(1000.0, 0.0005)
