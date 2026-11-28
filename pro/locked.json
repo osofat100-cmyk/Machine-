@@ -1,0 +1,116 @@
+{
+ "locked_on": "2026-11-28",
+ "settings": {
+  "LOOKBACKS": [
+   5,
+   10,
+   20,
+   30,
+   60,
+   90,
+   150,
+   250,
+   360
+  ],
+  "VOL_DAYS": 90,
+  "COIN_TARGET": 0.25,
+  "COIN_CAP": 2.0,
+  "SLOTS": 20,
+  "BAND": 0.2,
+  "LIST_DAYS": 365,
+  "VOL_MIN": 2000000.0,
+  "VOL_EXIT": 1000000.0,
+  "MOVE_EXIT": 0.005,
+  "LIQ_DAYS": 30,
+  "JUMP": 10.0,
+  "SPY_HORIZONS": [
+   21,
+   63,
+   252
+  ],
+  "SPY_TARGET": 0.1,
+  "SPY_HALFLIFE": 20,
+  "SPY_WARMUP": 270
+ },
+ "cost_per_trade": 0.0005,
+ "universe_picked_on": "2026-07-31",
+ "universe": [
+  "BTC-USD",
+  "ETH-USD",
+  "SOL-USD",
+  "XRP-USD",
+  "BNB-USD",
+  "DOGE-USD",
+  "TRX-USD",
+  "ZEC-USD",
+  "HYPE32196-USD",
+  "ADA-USD",
+  "AVAX-USD",
+  "AAVE-USD",
+  "LTC-USD",
+  "LINK-USD",
+  "SUI20947-USD",
+  "WLD-USD",
+  "TRUMP35336-USD",
+  "NEAR-USD",
+  "UNI7083-USD"
+ ],
+ "left_out_by_data_check": [
+  "PEPE24478-USD"
+ ],
+ "tbill_rate_held": 3.703000069,
+ "history_ends": "2026-08-17",
+ "trading_starts": "2026-08-25 00:00",
+ "code_sha256": "ddf4f297d709b587557a0902c030688c0aa1eb9f455c390bf44212a8ef856700",
+ "development": {
+  "after_publication": {
+   "end": 1088.52,
+   "growth_per_year": 0.06183636198571785,
+   "volatility": 0.09572548692333775,
+   "sharpe": 0.6747858217655031,
+   "worst_fall": -0.07522170159283159,
+   "days": 516,
+   "costs": 9.23,
+   "invested": 0.6206411959243565,
+   "sharpe_95": [
+    -0.7639722285406395,
+    2.136770423127467
+   ]
+  },
+  "after_publication_random_timing": {
+   "actual_growth_per_year": 0.07372729680048434,
+   "typical_shifted_growth_per_year": 0.13268363607384992,
+   "p_profit": 0.958041958041958,
+   "p_sharpe": 0.8471528471528471,
+   "actual_sharpe": 0.7553980790253009,
+   "typical_shifted_sharpe": 0.9375952925369543
+  },
+  "long_history": {
+   "end": 3580.99,
+   "growth_per_year": 0.12742947482403943,
+   "volatility": 0.10259261672994316,
+   "sharpe": 1.2207104327280411,
+   "worst_fall": -0.16664892058339797,
+   "days": 3882,
+   "costs": 119.48,
+   "invested": 0.6156693934569634,
+   "sharpe_95": [
+    0.5594576645961347,
+    1.8988115360580493
+   ],
+   "growth_95": [
+    0.05321274011919578,
+    0.20271225869699572
+   ],
+   "prob_sharpe_above_zero": 0.9999435464806352
+  },
+  "long_history_random_timing": {
+   "actual_growth_per_year": 0.1400089687743245,
+   "typical_shifted_growth_per_year": 0.15269416219557477,
+   "p_profit": 0.6683316683316683,
+   "p_sharpe": 0.03396603396603397,
+   "actual_sharpe": 1.3329910854201978,
+   "typical_shifted_sharpe": 0.9357210455063578
+  }
+ }
+}
