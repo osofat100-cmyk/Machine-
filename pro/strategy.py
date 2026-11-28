@@ -216,7 +216,8 @@ def plan_orders(targets, values, equity, keys, last_keys, band=BAND, min_trade=1
     """Orders that move the account toward `targets` (weights), following the paper's trading rule: a position goes
     to target at once when its signal state changed since it was last traded (or it is opened or closed);
     otherwise only when it is more than `band` away from target. `values`: current dollars per holding.
-    Returns a list of orders: {"symbol", "action": "SELL"/"BUY", "fraction" or "dollars"}."""
+    Returns a list of orders: {"symbol", "action": "SELL"/"BUY", "fraction" or "dollars"}; action "NONE" means the
+    signal changed but the holding is within $1 of target, so nothing is traded."""
     orders = []
     for sym in sorted(set(targets) | set(values)):
         tgt = targets.get(sym, 0.0)
@@ -233,6 +234,8 @@ def plan_orders(targets, values, equity, keys, last_keys, band=BAND, min_trade=1
         if not changed and abs(cur - tgt) <= band * tgt:
             continue
         if abs(cur - tgt) * equity < min_trade:
+            if changed:                                    # at target already: only note the new signal state
+                orders.append({"symbol": sym, "action": "NONE"})
             continue
         if tgt < cur:
             orders.append({"symbol": sym, "action": "SELL", "fraction": 1.0 - tgt / cur})

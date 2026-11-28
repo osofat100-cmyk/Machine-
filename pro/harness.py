@@ -20,6 +20,9 @@ import os
 import socket
 import subprocess
 import sys
+from datetime import datetime, timezone
+
+import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -31,7 +34,7 @@ from trader import Pro  # noqa: E402
 
 RUNS = {
     "sealed": {"folder": None, "hist_end": "2026-08-17", "pick_day": "2026-07-31", "start_at": "2026-08-25 00:00",
-               "env": {}},
+               "env": {"START": "2026-08-18 00:00", "END": "2026-11-23 21:00"}},
     "dev": {"folder": os.path.join(ROOT, "data", "dev", "hourly"), "hist_end": "2026-01-31", "pick_day": "2026-01-31",
             "start_at": "2026-02-08 00:00", "env": {"START": "2026-02-01 00:00", "END": "2026-08-18 00:00"}},
 }
@@ -39,8 +42,8 @@ RUNS = {
 
 class Server:
     def __init__(self, folder, env):
-        self.env = dict(os.environ, **env)
-        self.env.pop("FOLDER", None)
+        self.env = {k: v for k, v in os.environ.items() if k not in ("FOLDER", "START", "END")}
+        self.env.update(env)
         if folder:
             self.env["FOLDER"] = folder
 
@@ -77,9 +80,29 @@ def spy_history(hist_end):
     return list(spy["sig"] * k), list(spy["bill"])
 
 
+def feed_check(symbols, hist_end, days=90, tol=S.MOVE_EXIT):
+    """Data check before a run: a coin's daily history (Yahoo daily bars) must be on the same price grid as the
+    hourly bars the server hands out, or the two cannot be joined. Compared on the last `days` days of development
+    data: the coin passes when the median difference between the two daily closes is at most 0.5% (the smallest
+    move the paper counts as real). Returns (coins that pass, coins left out)."""
+    daily = B.load_daily(symbols)
+    ok, out = [], []
+    for s in symbols:
+        path = os.path.join(ROOT, "data", "dev", "hourly", "crypto_1h", f"{s}.csv")
+        if not os.path.exists(path):
+            raise SystemExit(f"no hourly development file for {s}: run  python3 pro/fetch_dev.py hourly ... {s}")
+        h = pd.read_csv(path)
+        h = h[h["time"].str[:10] <= hist_end]
+        hc = h.groupby(h["time"].str[:10])["close"].last().tail(days)
+        diff = (hc / daily[s]["close"].reindex(hc.index) - 1).abs().dropna()
+        (ok if len(diff) >= days // 2 and float(diff.median()) <= tol else out).append(s)
+    return ok, out
+
+
 def warm_up(hist_end, pick_day, universe=None):
     """A trader that has been told every day up to hist_end. The universe is picked at the end of pick_day
-    (or given) and then kept; the volume rule is off from then on, as in the sealed run."""
+    (or given) and then kept; the volume rule is off from then on, as in the sealed run. A picked coin whose daily
+    history does not match the hourly feed is left out (feed_check)."""
     coins = B.load_daily()
     pro = Pro(monthly=False)
     first = min(df.index[0] for df in coins.values())
@@ -97,34 +120,43 @@ def warm_up(hist_end, pick_day, universe=None):
         i = at.get(day)
         pro.end_day(day, feed, spy_sig[i] if i is not None else None, spy_bill[i] if i is not None else None)
         if day == pick_day:
-            picked = list(universe) if universe is not None else S.pick_universe(
-                {s: {"closes": c.closes, "volumes": c.volumes} for s, c in pro.coins.items()}, pro.slots)
+            if universe is not None:
+                picked, left_out = list(universe), []
+            else:
+                picked, left_out = feed_check(S.pick_universe(
+                    {s: {"closes": c.closes, "volumes": c.volumes} for s, c in pro.coins.items()}, pro.slots), hist_end)
             pro.freeze(picked)
-    return pro, picked, spy_bill[-1]
+    return pro, picked, spy_bill[-1], left_out
 
 
 def run(name, universe=None, out_tag=None):
     cfg = RUNS[name]
-    tag = out_tag or name
+    tag = name if name == "sealed" else (out_tag or name)
     result_path = os.path.join(HERE, f"{tag}_result.json")
+    marker = os.path.join(HERE, "sealed_started.json")
     if name == "sealed":
         lock = os.path.join(HERE, "locked.json")
         if not os.path.exists(lock):
             raise SystemExit("pro/locked.json is missing: lock the settings before the sealed run")
-        if os.path.exists(result_path):
-            raise SystemExit("the sealed run has already been done (pro/sealed_result.json exists)")
+        if os.path.exists(result_path) or os.path.exists(marker):
+            raise SystemExit("the sealed run has already been started or done (pro/sealed_started.json exists)")
         locked = json.load(open(lock))
         import lock as L                                    # the code must be the code that was locked
         if L.fingerprint() != locked["code_sha256"]:
             raise SystemExit("the code changed after pro/locked.json was written: lock again before the sealed run")
         universe = locked["universe"]
-    pro, picked, bill = warm_up(cfg["hist_end"], cfg["pick_day"], universe)
-    print(f"universe ({len(picked)}): {', '.join(picked)}", flush=True)
+    pro, picked, bill, left_out = warm_up(cfg["hist_end"], cfg["pick_day"], universe)
+    print(f"universe ({len(picked)}): {', '.join(picked)}" + (f"; left out by the data check: {left_out}"
+                                                               if left_out else ""), flush=True)
+    if name == "sealed":                                    # from here on the sealed period counts as used
+        with open(marker, "w") as f:
+            json.dump({"started": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                       "code_sha256": locked["code_sha256"]}, f)
     mirror = Account(1000.0, 0.0005)
     start_at = cfg["start_at"]
     orders, sent, pending_spy = {}, [], None
     session_days, hours, biggest = set(), [], {}
-    btc_sent = spy_sent = False
+    btc_sent = spy_sent = started = False
     last_day, last_close, ended = None, {}, set()
     prev_close = {}
     with Server(cfg["folder"], cfg["env"]) as srv:
@@ -177,8 +209,8 @@ def run(name, universe=None, out_tag=None):
                 pro.end_day(day, feed, close["SPY"] if day in session_days else None,
                             bill if day in session_days else None)
                 decide = t >= start_at
-            if t == start_at:
-                decide = True
+            if not started and t >= start_at:                # the first trading hour: one extra decision
+                decide = started = True
             if t >= start_at:
                 if not btc_sent:
                     orders["btc_hold"] = [{"action": "BUY", "symbol": "BTC-USD", "all": True}]
@@ -190,6 +222,7 @@ def run(name, universe=None, out_tag=None):
             if decide:
                 values = mirror.values(close)
                 planned, _ = pro.orders(values, mirror.cash + sum(values.values()))
+                planned = [o for o in planned if o["action"] == "SELL" or close.get(o["symbol"], 0) > 0]
                 spy_orders = [o for o in planned if o["symbol"] == "SPY"]
                 pending_spy = spy_orders[0] if spy_orders else None
                 sent = [o for o in planned if o["symbol"] != "SPY"]

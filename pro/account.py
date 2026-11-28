@@ -27,7 +27,7 @@ class Account:
         return True
 
     def sell(self, sym, fraction, px, when=None):
-        if sym not in self.shares or px is None or px <= 0:
+        if sym not in self.shares or px is None:
             return False
         f = min(1.0, max(0.0, float(fraction)))
         if f >= 1.0:

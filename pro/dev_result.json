@@ -11,7 +11,6 @@
   "TRX-USD",
   "ADA-USD",
   "ZEC-USD",
-  "PEPE24478-USD",
   "LINK-USD",
   "BCH-USD",
   "LTC-USD",
@@ -26,11 +25,11 @@
  "last_hour": "2026-08-17 23:00",
  "final": {
   "btc_hold": 932.76,
-  "pro": 1015.24,
+  "pro": 1016.34,
   "spy_hold": 1120.21
  },
- "trades": 1029,
- "costs": 4.31,
+ "trades": 977,
+ "costs": 4.23,
  "biggest_one_hour_move": {
   "UNI7083-USD": 1.198,
   "ZEC-USD": 1.176,

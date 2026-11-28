@@ -112,7 +112,9 @@ def test_plan_orders():
     o = S.plan_orders({"A": 0.05}, {"A": 55.0}, 1000.0, {"A": (1, 1)}, old)         # signal changed: trade at once
     assert o[0]["action"] == "SELL" and isclose(o[0]["fraction"], 1 - 0.05 / 0.055)
     assert S.plan_orders({"A": 0.0005}, {}, 1000.0, k, old) == []                   # a $0.50 trade is skipped
-    assert S.plan_orders({"A": 0.0505}, {"A": 50.0}, 1000.0, {"A": (0, 1)}, old) == []   # changed, but under $1
+    # signal changed but the holding is within $1 of target: nothing traded, the new signal state is noted
+    assert S.plan_orders({"A": 0.0505}, {"A": 50.0}, 1000.0, {"A": (0, 1)}, old) == [{"symbol": "A", "action": "NONE"}]
+    assert S.plan_orders({"A": 0.0505}, {"A": 50.0}, 1000.0, k, old) == []          # unchanged and inside the band
     # SPY score change moves SPY at once; an unchanged score inside the band does nothing
     assert S.plan_orders({"SPY": 0.60}, {"SPY": 650.0}, 1000.0, k, old) == []
     o = S.plan_orders({"SPY": 0.60}, {"SPY": 650.0}, 1000.0, {"SPY": 2 / 3}, old)
@@ -127,6 +129,9 @@ def test_account():
     got = 100 / 1.0005 / 10 / 2 * 12
     assert isclose(a.cash, 900 + got * 0.9995) and isclose(a.shares["X"], 100 / 1.0005 / 10 / 2)
     assert a.sell("X", 1.0, 12.0) and "X" not in a.shares
+    z = Account(1000.0, 0.0005)
+    assert z.buy("X", 100.0, 10.0) and z.sell("X", 1.0, 0.0) and isclose(z.cash, 900.0)   # a price of zero fills, for $0
+    assert not z.buy("X", 100.0, 0.0) and not z.buy("X", 100.0, None) and not z.sell("Y", 1.0, None)
     assert not a.sell("X", 1.0, 12.0)                        # not owned
     b = Account(0.5, 0.0005)
     assert not b.buy("X", 100.0, 10.0)                       # less than $1 to spend
@@ -175,6 +180,32 @@ def test_memory():
     assert p.universe == []
     p.end_day("2026-01-31", {"A": (1.4, 1.0)})               # month end: the frozen pick comes back if clean
     assert p.universe == ["A"]
+
+
+def test_fill_timing():
+    """Orders decided after one day's close fill at the NEXT day's open, in the daily simulator. One coin whose
+    price rises every day (+2%, +0.5%, +2%, ...), so every rule with enough history is in. Worked by hand:
+    volatility = 0.0075 x sqrt(90/89) x sqrt(365) = 14.4%, rule weight = min(25% / 14.4%, 200%) = 1.735,
+    six of nine rules have enough history after 120 days -> Combo 1.157 -> capped at 100% of the account.
+    So $1,000 is spent at the open of the first trading day: holding = 1000 / 1.0005 / open."""
+    import pandas as pd
+    import backtest as B
+    days = list(B.days("2030-01-01", "2030-07-19"))          # 200 days
+    close, opn, p = [], [], 100.0
+    for i in range(len(days)):
+        opn.append(p * 1.002)                                # the open is never equal to a close
+        p *= 1.02 if i % 2 == 0 else 1.005
+        close.append(p)
+    coin = pd.DataFrame({"open": opn, "close": close, "volume": 1e9}, index=days)
+    start = days[120]
+    r = B.run({"X-USD": coin}, None, start, days[125], only=["X-USD"], slots=1)
+    want = 1000.0 / 1.0005 / opn[120] * close[120]
+    assert isclose(r["value"].iloc[0], want, rel_tol=1e-12), (r["value"].iloc[0], want)
+    assert r.attrs["log"][0][0] == start and r.attrs["log"][0][2] == "BUY" and r["trades"].iloc[-1] == 1
+    assert abs(r["cash"].iloc[0]) < 1e-9
+    wrong_open = 1000.0 / 1.0005 / opn[119] * close[120]     # had it filled a day early, the money would differ
+    wrong_close = 1000.0 / 1.0005 / close[119] * close[120]
+    assert abs(wrong_open - want) > 5 and abs(wrong_close - want) > 1
 
 
 if __name__ == "__main__":

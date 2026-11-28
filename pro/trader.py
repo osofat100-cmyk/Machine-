@@ -42,8 +42,14 @@ class Pro:
         As with the paper's monthly pick, a coin dropped by the daily rule comes back at the next month end if its
         data is clean."""
         self.frozen = list(symbols)
-        self.universe = list(symbols)
         self.monthly = self.volumes_known = False
+        self.universe = [s for s in self.frozen if self._eligible(s)]
+
+    def _eligible(self, sym):
+        """The paper's exit rule plus data hygiene, on what is known today."""
+        c = self.coins.get(sym)
+        return c is not None and bool(c.closes) and S.still_eligible(
+            c.closes, c.volumes if self.volumes_known else None)
 
     # ---- one finished day ----
     def end_day(self, day, coins, spy=None, bill=None):
@@ -60,14 +66,14 @@ class Pro:
             self.universe = []
         elif self.only is not None:
             self.universe = [s for s in self.only if s in self.coins and self.coins[s].closes]
-        elif self.frozen is not None and is_month_end(day):
-            self.universe = [s for s in self.frozen if S.clean(self.coins[s].closes[-(S.LIST_DAYS + 1):])]
-        elif self.monthly and is_month_end(day):
-            self.universe = S.pick_universe({s: {"closes": c.closes, "volumes": c.volumes}
-                                             for s, c in self.coins.items()}, self.slots)
+        elif self.frozen is not None and is_month_end(day):       # month end: the frozen pick is looked at again
+            self.universe = [s for s in self.frozen if self._eligible(s)]
+        elif self.monthly and is_month_end(day):                  # month end: a new pick; the exit rule applies
+            picked = S.pick_universe({s: {"closes": c.closes, "volumes": c.volumes}   # to it at once
+                                      for s, c in self.coins.items()}, self.slots)
+            self.universe = [s for s in picked if self._eligible(s)]
         else:
-            self.universe = [s for s in self.universe if S.still_eligible(
-                self.coins[s].closes, self.coins[s].volumes if self.volumes_known else None)]
+            self.universe = [s for s in self.universe if self._eligible(s)]
 
     # ---- targets for the next open ----
     def targets(self):
@@ -78,13 +84,21 @@ class Pro:
         keys["SPY"] = score
         return S.combine(coin_w, spy_w, self.slots), keys
 
-    def orders(self, values, equity):
-        """Orders toward the targets; each carries the signal state it was decided on (`key`)."""
-        targets, keys = self.targets()
-        out = S.plan_orders(targets, values, equity, keys, self.last_keys, self.band)
-        for o in out:
+    def plan(self, targets, keys, values, equity):
+        """Orders toward `targets`; each carries the signal state it was decided on (`key`). A signal change that
+        needs less than $1 of trading is noted at once as handled (the holding is at its target already)."""
+        out = []
+        for o in S.plan_orders(targets, values, equity, keys, self.last_keys, self.band):
             o["key"] = keys.get(o["symbol"])
-        return out, targets
+            if o["action"] == "NONE":
+                self.filled(o)
+            else:
+                out.append(o)
+        return out
+
+    def orders(self, values, equity):
+        targets, keys = self.targets()
+        return self.plan(targets, keys, values, equity), targets
 
     def filled(self, order):
         """Call when an order has filled: its signal state becomes the 'last traded' state of that holding."""

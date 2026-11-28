@@ -13,7 +13,6 @@ from datetime import date, timedelta
 
 import pandas as pd
 
-import strategy as S
 from account import Account
 from trader import Pro
 
@@ -111,9 +110,7 @@ def run(coins, spy, start, end, cost=0.0005, freeze=None, first_open=None, delay
             lagged.append(pro.targets())
             targets, keys = lagged[-1 - delay] if len(lagged) > delay else ({}, {})
             val = acct.values(last_close)
-            orders = S.plan_orders(targets, val, acct.cash + sum(val.values()), keys, pro.last_keys, pro.band)
-            for o in orders:
-                o["key"] = keys.get(o["symbol"])
+            orders = pro.plan(targets, keys, val, acct.cash + sum(val.values()))
             pending = [o for o in orders if o["symbol"] != "SPY"]
             spy_orders = [o for o in orders if o["symbol"] == "SPY"]
             pending_spy = spy_orders[0] if spy_orders else None

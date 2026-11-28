@@ -134,6 +134,25 @@ development data; `SELL` with a `fraction`; `BUY` with `add` to top up a holding
    fill at the 01:00 open, the same hour as the AI teams' first orders and the Bitcoin benchmark.
 5. **Trade list.** Saved with dollar amounts and costs only, no prices.
 
+After the independent review (A4), still before the sealed run. The review found no look-ahead and no accounting
+error; these are its smaller points:
+
+6. **Exit rule applied at once on a pick.** A coin that already fails the paper's exit rule on the day it is picked
+   (or restored at a month end) is left out that same day. Before, it was bought and sold again a day later.
+7. **Feed check.** A coin is left out when its daily history and the hourly prices are on different price grids
+   (median difference of the two daily closes above 0.5% over the last 90 development days). This removes PEPE:
+   Yahoo rounds its daily closes to one digit. The other 19 coins agree to within 0.02%. The slot stays empty.
+8. **Once only.** The harness writes `pro/sealed_started.json` before its first request and refuses to start if
+   that file exists; the sealed window is set in the code, not taken from the shell.
+9. **Small fixes.** A signal change that needs less than $1 of trading is marked as handled; the first decision is
+   made at the first trading hour even if 00:00 were missing; a BUY is never sent for a coin whose price is zero;
+   a sale at a price of zero is booked the way the server books it.
+10. **Stronger tests.** The no-look-ahead test uses three cut days and both ways of choosing coins; a new test
+    works out by hand that an order fills at the next day's open.
+
+Known and accepted: SPY's daily close is the last hourly bar the server shows for the session, so a session with
+missing late bars would give a slightly early close.
+
 ## Order of work
 
 1. Commit this plan and the research note.
