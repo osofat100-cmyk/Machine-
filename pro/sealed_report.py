@@ -125,7 +125,7 @@ def main():
     a1.set_title(f"Every line started at $1,000: {first[:10]} to {last[:10]}", loc="left", fontsize=12.5, color=INK,
                  weight="bold")
     a1.set_ylabel("Money ($)", color=INK2, fontsize=9)
-    a1.legend(loc="upper left", fontsize=9, frameon=False)
+    a1.legend(loc="lower left", fontsize=9, frameon=False)
     t = [datetime.strptime(r["time"], FMT) for r in hours]
     spy = [100 * float(r["spy"]) / float(r["value"]) for r in hours]
     coin = [100 * float(r["coins"]) / float(r["value"]) for r in hours]
