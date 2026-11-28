@@ -234,6 +234,7 @@ def chart(run2, coins, spy):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     import matplotlib.dates as mdates
+    from matplotlib.ticker import FuncFormatter
     plt.rcParams["text.parse_math"] = False
     INK, INK2, GRID, SURF = "#0b0b0b", "#52514e", "#e4e3df", "#fcfcfb"
     fig, axes = plt.subplots(1, 2, figsize=(14, 6.2), facecolor=SURF, gridspec_kw={"width_ratios": [1.5, 1]})
@@ -251,9 +252,14 @@ def chart(run2, coins, spy):
             ax.plot([t[-1]], [s.iloc[-1]], "o", color=col, ms=6, mec=SURF, mew=2)
         if (a, b) == E2:
             ax.set_yscale("log")
+            ax.set_yticks([1000, 3000, 10000, 30000, 100000])
+            ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"${v:,.0f}"))
+            ax.yaxis.set_minor_formatter(FuncFormatter(lambda v, _: ""))
+        else:
+            ax.xaxis.set_major_locator(mdates.MonthLocator(interval=3))
         ax.axhline(1000, color=INK2, lw=1, alpha=0.5)
         ax.set_title(title, loc="left", fontsize=12, color=INK, weight="bold")
-        ax.legend(loc="upper left", fontsize=9.5, frameon=False)
+        ax.legend(loc="upper left" if (a, b) == E2 else "lower left", fontsize=9.5, frameon=False)
         ax.xaxis.set_major_formatter(mdates.DateFormatter("%b %Y" if (a, b) == E1 else "%Y"))
         ax.grid(axis="y", color=GRID, lw=1)
         ax.set_facecolor(SURF)
@@ -268,4 +274,8 @@ def chart(run2, coins, spy):
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) > 1 and sys.argv[1] == "chart":         # redraw the picture from the saved long run
+        chart(pd.read_csv(os.path.join(HERE, "dev_long_days.csv"), dtype={"date": str}).set_index("date"),
+              B.load_daily(), B.load_spy())
+    else:
+        main()
