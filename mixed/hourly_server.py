@@ -15,7 +15,7 @@ Account: orders sent with a request fill in the hour that request returns (coins
 holding; 0.05% of every amount bought or sold.
 Additions for pro/harness.py (nothing changes for orders without them): SELL with "fraction" sells that part of the
 holding; BUY with "add" tops up a holding already owned; the FOLDER setting serves another folder of the same
-layout (development data).
+layout (development data); the EXTRA setting adds the coins of one more folder (mixed/pearl_data.py), group "extra".
 """
 import argparse
 import csv
@@ -29,6 +29,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FOLDER = os.environ.get("FOLDER") or os.path.join(ROOT, "data", "sealed", "hourly")   # FOLDER: same layout, e.g. data/dev/hourly
 START = os.environ.get("START", "2026-08-18 00:00")
 END = os.environ.get("END", "2026-11-23 21:00")
+EXTRA = os.environ.get("EXTRA", "")            # optional folder of extra coins, added to the ones handed out
 COST, SLOTS = 0.0005, 10
 UTC, NY = ZoneInfo("UTC"), ZoneInfo("America/New_York")
 FMT = "%Y-%m-%d %H:%M"
@@ -55,6 +56,12 @@ def load():
         p = os.path.join(FOLDER, "crypto_1h", f"{u['symbol']}.csv")
         if os.path.exists(p):
             crypto[u["symbol"]] = {r["time"]: (float(r["open"]), float(r["close"])) for r in read(p)}
+    extra = []                                 # EXTRA: a folder of more coins in the same hourly layout (e.g. PEARL)
+    if EXTRA:
+        for name in sorted(os.listdir(EXTRA)):
+            if name.endswith(".csv"):
+                crypto[name[:-4]] = {r["time"]: (float(r["open"]), float(r["close"])) for r in read(os.path.join(EXTRA, name))}
+                extra.append(name[:-4])
     grid = [t for t in sorted(crypto["BTC-USD"]) if START <= t < END]
     stocks, bars = {}, {}                      # bars: UTC start -> (UTC end, New York date)
     for sym in ["SPY"] + [u["symbol"] for u in su]:
@@ -83,6 +90,7 @@ def load():
             seen.add(n["title"])
             uniq.append(n)
     universe = ([{"symbol": u["symbol"], "kind": "crypto", "group": u.get("size", "")} for u in cu if u["symbol"] in crypto]
+                + [{"symbol": x, "kind": "crypto", "group": "extra"} for x in extra]
                 + [{"symbol": u["symbol"], "kind": "stock", "group": u.get("sector", "")} for u in su if u["symbol"] in stocks]
                 + [{"symbol": "SPY", "kind": "stock", "group": "index fund"}])
     return universe, crypto, grid, stocks, bars, uniq

@@ -65,6 +65,10 @@ def blocked(sym, t):
 
 AVG_LABEL = "24-hour" if AVG_DAYS == 1 else ("7-day (weekly)" if AVG_DAYS == 7 else f"{AVG_DAYS}-day")
 SLOTS = 10
+ONLY = os.environ.get("ONLY", "")                # one-coin test, e.g. "PEARL-USD": only this symbol can be traded
+ONLY_NAME = ONLY.removesuffix("-USD")
+if ONLY:
+    SLOTS = 1                                    # one holding: a BUY puts all the cash into it
 START_AT = os.environ.get("START_AT", "")        # e.g. "2026-11-22 00:00": the AIs see everything before, trade from then
 TEAM = os.environ.get("TEAM", "")                # "" = second golden-rule version (the finished runs); "1"/"2"/"3" = the teams
 SELL_ALL = TEAM == "3"                           # team 3: a loss sale is allowed only in an answer that sells every holding
@@ -98,6 +102,12 @@ RULES_2 = (
     "gain is clearly bigger than that.\n"
     "4. ALL MONEY INVESTED: hold 10 holdings at all times. If you sell one, buy a replacement in the same answer "
     "(a coin if the stock market is closed).\n")
+if ONLY:                                         # the account in a one-coin test; the rules below stay word for word
+    RULES = (f"THE ACCOUNT: $1,000 practice money. In this test it can hold ONE coin only: {ONLY_NAME} (order it as "
+             f"{ONLY}), which trades around the clock. Nothing else can be bought. One holding: a BUY puts all the "
+             f"cash into {ONLY_NAME}; SELL sells all of it. Orders fill at the next {U}'s opening price. Every buy "
+             f"costs 0.05% and every sell 0.05%. Break-even means what you paid plus costs. The rules below were "
+             f"written for 10 holdings; here the one holding is {ONLY_NAME}, so the choice is {ONLY_NAME} or cash.\n")
 RULES = RULES + (open(os.path.join(HERE, f"rules_team{TEAM}.txt")).read().strip() + "\n" if TEAM else RULES_2)
 
 W_SYSTEM = (
@@ -261,7 +271,7 @@ class View:
                 xs = list(xs)
                 return sum(xs) / len(xs) if xs else None
             parts = [mean(pct(c[s], prev[s]) for s, k in self.kind.items() if k == "crypto" and s in c and prev.get(s)
-                          and not blocked(s, st["time"]))]
+                          and not blocked(s, st["time"]) and s != ONLY)]
             if st["stock_market_open"]:
                 parts.append(mean(pct(c[s], prev[s]) for s, k in self.kind.items() if k == "stock" and s != "SPY"
                                   and s in c and prev.get(s)))
@@ -280,7 +290,7 @@ class View:
         hr = self.hist[-HOUR] if len(self.hist) >= HOUR else self.hist[0]
         day = self.hist[-DAY] if len(self.hist) >= DAY else self.hist[0]
         mins = self.hist[-2] if len(self.hist) >= 2 else st
-        coins = [s for s, k in self.kind.items() if k == "crypto" and s in c and not blocked(s, st["time"])]
+        coins = [s for s, k in self.kind.items() if k == "crypto" and s in c and not blocked(s, st["time"]) and s != ONLY]
         stocks = [s for s, k in self.kind.items() if k == "stock" and s in c and not blocked(s, st["time"])]
         open_ = st["stock_market_open"]
         L = [f"Time: {st['known_at']} UTC. US stock market: {'OPEN' if open_ else 'CLOSED (stock orders refused)'}."]
@@ -291,32 +301,35 @@ class View:
             L.append(f"SPY (S&P 500 fund) ${c['SPY']:,.2f}: {pct(c['SPY'], self.prev_close['SPY']):+.2f}% since the last "
                      f"session's close" + (f", {RECENT} {pct(c['SPY'], hr['close'].get('SPY', c['SPY'])):+.2f}%" if open_ else "")
                      + ".")
+        D = []                                           # market detail: left out in a one-coin test
         by = defaultdict(list)
         for s in coins:
             if s in day["open"]:
                 by[self.group[s]].append(pct(c[s], day["open"][s]))
-        L.append("Coins by size, last 24 hours: " + ", ".join(f"{g} {sum(v) / len(v):+.2f}%" for g, v in
+        D.append("Coins by size, last 24 hours: " + ", ".join(f"{g} {sum(v) / len(v):+.2f}%" for g, v in
                                                              sorted(by.items(), key=lambda x: -sum(x[1]) / len(x[1]))))
         mv = sorted((pct(c[s], hr["close"][s]), s) for s in coins if s in hr["close"])
-        L.append(f"Coins rising most, {RECENT}: " + ", ".join(f"{s} {m:+.2f}%" for m, s in reversed(mv[-n_move:])))
-        L.append(f"Coins falling most, {RECENT}: " + ", ".join(f"{s} {m:+.2f}%" for m, s in mv[:n_move]))
+        D.append(f"Coins rising most, {RECENT}: " + ", ".join(f"{s} {m:+.2f}%" for m, s in reversed(mv[-n_move:])))
+        D.append(f"Coins falling most, {RECENT}: " + ", ".join(f"{s} {m:+.2f}%" for m, s in mv[:n_move]))
         d24 = sorted((pct(c[s], day["open"][s]), s) for s in coins if s in day["open"])
-        L.append(f"Coins fallen most, last 24 hours (average coin {sum(m for m, _ in d24) / len(d24):+.2f}%): "
+        D.append(f"Coins fallen most, last 24 hours (average coin {sum(m for m, _ in d24) / len(d24):+.2f}%): "
                  + ", ".join(f"{s} {m:+.2f}%" for m, s in d24[:n_move]))
         if self.prev_close:
             sd = sorted((pct(c[s], self.prev_close[s]), s) for s in stocks if s in self.prev_close and s != "SPY")
             bys = defaultdict(list)
             for m, s in sd:
                 bys[self.group[s]].append(m)
-            L.append(("Stock sectors" if open_ else "Stock sectors (market closed; last session)") + " vs previous close: "
+            D.append(("Stock sectors" if open_ else "Stock sectors (market closed; last session)") + " vs previous close: "
                      + ", ".join(f"{g} {sum(v) / len(v):+.2f}%" for g, v in sorted(bys.items(), key=lambda x: -sum(x[1]) / len(x[1]))))
-            L.append("Stocks up most vs previous close: " + ", ".join(f"{s} {m:+.2f}%" for m, s in reversed(sd[-n_move:])))
-            L.append(f"Stocks down most vs previous close (average stock {sum(m for m, _ in sd) / len(sd):+.2f}%): "
+            D.append("Stocks up most vs previous close: " + ", ".join(f"{s} {m:+.2f}%" for m, s in reversed(sd[-n_move:])))
+            D.append(f"Stocks down most vs previous close (average stock {sum(m for m, _ in sd) / len(sd):+.2f}%): "
                      + ", ".join(f"{s} {m:+.2f}%" for m, s in sd[:n_move]))
             if open_:
                 sh = sorted((pct(c[s], hr["close"][s]), s) for s in stocks if s in hr["close"] and s != "SPY")
-                L.append(f"Stocks moving most, {RECENT}: " + ", ".join(f"{s} {m:+.2f}%" for m, s in reversed(sh[-4:]))
+                D.append(f"Stocks moving most, {RECENT}: " + ", ".join(f"{s} {m:+.2f}%" for m, s in reversed(sh[-4:]))
                          + " | " + ", ".join(f"{s} {m:+.2f}%" for m, s in sh[:4]))
+        if not ONLY:
+            L += D
         if TEAM:                                         # one average for everything that is trading right now
             def mean(xs):
                 xs = list(xs)
@@ -360,28 +373,37 @@ class View:
                 avg = sum(pct(b[x], a[x]) for x in cs if x in a and x in b) / len(cs)
                 spy = f", SPY {pct(b['SPY'], a['SPY']):+.2f}%" if "SPY" in a and "SPY" in b and a["SPY"] != b["SPY"] else ""
                 L.append(f"- {d0} to {d1}: Bitcoin {pct(b[ 'BTC-USD'], a['BTC-USD']):+.2f}%, average coin {avg:+.2f}%{spy}")
-        avg = {s: self.avg24(s) for s in coins + stocks}
-        L.append(f"EVERY COIN - price, vs its {AVG_LABEL} average % (negative = in a dip, can buy), last {U} %, {RECENT} %, "
-                 f"24 hours %, since {self.first_t[5:10]} %, then the "
-                 f"{RECENT} in six {BLOCK_LABEL} steps (↑ rising, ↓ falling, → flat); grouped by size:")
-        for g in sorted({self.group[s] for s in coins}):
-            L.append(f"  {g}: " + "; ".join(
-                f"{s.removesuffix('-USD')} {c[s]:.5g} {pct(c[s], avg[s] or c[s]):+.1f} {pct(c[s], mins['close'].get(s, c[s])):+.2f} "
-                f"{pct(c[s], ago['close'].get(s, c[s])):+.1f} {pct(c[s], day['open'].get(s, c[s])):+.1f} "
-                f"{pct(c[s], self.first_c.get(s, c[s])):+.1f} {trend(s)}"
-                for s in coins if self.group[s] == g))
-        if self.prev_close:
-            L.append(f"EVERY STOCK - price, vs its {AVG_LABEL} average % (negative = in a dip, can buy), % since the last close, "
-                     f"% since the first close in the data" + (
-                f", last {U} %, {RECENT} %, then the {RECENT} in six {BLOCK_LABEL} steps" if open_ else
-                " (market closed: prices are the last session's)") + "; grouped by sector:")
-            for g in sorted({self.group[s] for s in stocks}):
+        if ONLY:                                         # the one coin, with the same numbers a coin has in the full table
+            s1, a1 = ONLY, self.avg24(ONLY)
+            L.append(f"{ONLY_NAME} - price, vs its {AVG_LABEL} average % (negative = in a dip, can buy), last {U} %, "
+                     f"{RECENT} %, 24 hours %, since {self.first_t[5:10]} %, then the {RECENT} in six {BLOCK_LABEL} steps "
+                     f"(↑ rising, ↓ falling, → flat):")
+            L.append(f"  {ONLY_NAME} {c[s1]:.5g} {pct(c[s1], a1 or c[s1]):+.1f} {pct(c[s1], mins['close'].get(s1, c[s1])):+.2f} "
+                     f"{pct(c[s1], ago['close'].get(s1, c[s1])):+.1f} {pct(c[s1], day['open'].get(s1, c[s1])):+.1f} "
+                     f"{pct(c[s1], self.first_c.get(s1, c[s1])):+.1f} {trend(s1)}")
+        else:
+            avg = {s: self.avg24(s) for s in coins + stocks}
+            L.append(f"EVERY COIN - price, vs its {AVG_LABEL} average % (negative = in a dip, can buy), last {U} %, {RECENT} %, "
+                     f"24 hours %, since {self.first_t[5:10]} %, then the "
+                     f"{RECENT} in six {BLOCK_LABEL} steps (↑ rising, ↓ falling, → flat); grouped by size:")
+            for g in sorted({self.group[s] for s in coins}):
                 L.append(f"  {g}: " + "; ".join(
-                    f"{s} {c[s]:.5g} {pct(c[s], avg[s] or c[s]):+.1f} {pct(c[s], self.prev_close.get(s, c[s])):+.1f} "
-                    f"{pct(c[s], (self.first_s or {}).get(s, c[s])):+.1f}"
-                    + (f" {pct(c[s], mins['close'].get(s, c[s])):+.2f} {pct(c[s], ago['close'].get(s, c[s])):+.1f} "
-                       f"{trend(s)}" if open_ else "")
-                    for s in stocks if self.group[s] == g))
+                    f"{s.removesuffix('-USD')} {c[s]:.5g} {pct(c[s], avg[s] or c[s]):+.1f} {pct(c[s], mins['close'].get(s, c[s])):+.2f} "
+                    f"{pct(c[s], ago['close'].get(s, c[s])):+.1f} {pct(c[s], day['open'].get(s, c[s])):+.1f} "
+                    f"{pct(c[s], self.first_c.get(s, c[s])):+.1f} {trend(s)}"
+                    for s in coins if self.group[s] == g))
+            if self.prev_close:
+                L.append(f"EVERY STOCK - price, vs its {AVG_LABEL} average % (negative = in a dip, can buy), % since the last close, "
+                         f"% since the first close in the data" + (
+                    f", last {U} %, {RECENT} %, then the {RECENT} in six {BLOCK_LABEL} steps" if open_ else
+                    " (market closed: prices are the last session's)") + "; grouped by sector:")
+                for g in sorted({self.group[s] for s in stocks}):
+                    L.append(f"  {g}: " + "; ".join(
+                        f"{s} {c[s]:.5g} {pct(c[s], avg[s] or c[s]):+.1f} {pct(c[s], self.prev_close.get(s, c[s])):+.1f} "
+                        f"{pct(c[s], (self.first_s or {}).get(s, c[s])):+.1f}"
+                        + (f" {pct(c[s], mins['close'].get(s, c[s])):+.2f} {pct(c[s], ago['close'].get(s, c[s])):+.1f} "
+                           f"{trend(s)}" if open_ else "")
+                        for s in stocks if self.group[s] == g))
         held = acc.get("shares", {})
         L.append(f"ACCOUNT: ${acc.get('value', 1000.0):,.2f}; cash ${acc.get('cash', 1000.0):,.2f}; trades so far "
                  f"{acc.get('trades', 0)}, costs paid ${acc.get('costs', 0.0):.2f}" + ("." if FREE else f"; empty slots {SLOTS - len(held)}."))
@@ -623,8 +645,9 @@ def main():
                 bad = bad or (a["action"] == "SELL" and not sell_all and s in entries and st["close"][s] * 0.9995 < entries[s] * 1.0005)
                 bad = bad or (a["action"] == "BUY" and (view.avg24(s) is None or st["close"][s] >= view.avg24(s)))
                 bad = bad or (a["action"] == "BUY" and blocked(s, st["time"]))
+                bad = bad or bool(ONLY and a["action"] == "BUY" and s != ONLY)
                 if not bad:
-                    ok.append(dict(a, split=True) if a["action"] == "BUY" and not FREE else a)
+                    ok.append(a if a["action"] != "BUY" or FREE else dict(a, all=True) if ONLY else dict(a, split=True))
                     seen.add(s)
             sells = [a["symbol"] for a in ok if a["action"] == "SELL"]
             free = SLOTS - len(held) + len(sells)
