@@ -12,6 +12,7 @@ the only program that opens the sealed data; this harness only sees what the ser
 
     python3 pro/harness.py dev      development check: 8 Feb - 17 Aug 2026 from data/dev/hourly
     python3 pro/harness.py sealed   the sealed test, once: needs pro/locked.json, refuses to run twice
+    python3 pro/harness.py pearl    the coin rules on PEARL alone (BigONE prices, mixed/pearl_data.py), 25 Aug - 20 Nov
 """
 import csv
 import http.client
@@ -37,12 +38,17 @@ RUNS = {
                "env": {"START": "2026-08-18 00:00", "END": "2026-11-23 21:00"}},
     "dev": {"folder": os.path.join(ROOT, "data", "dev", "hourly"), "hist_end": "2026-01-31", "pick_day": "2026-01-31",
             "start_at": "2026-02-08 00:00", "env": {"START": "2026-02-01 00:00", "END": "2026-08-18 00:00"}},
+    # PEARL alone: the nine trend rules and the 25% risk sizing on one coin with the whole account. Pro's own pick
+    # rules would not choose PEARL (listed 25 Jun 2026, under 365 days); this run sets them aside to see what happens.
+    "pearl": {"folder": None, "hist_end": "2026-08-17", "start_at": "2026-08-25 00:00", "only": "PEARL-USD",
+              "history": os.path.join(ROOT, "data", "pearl", "PEARL-USD.csv"),
+              "env": {"START": "2026-08-18 00:00", "END": "2026-11-20 17:00", "EXTRA": os.path.join(ROOT, "data", "pearl")}},
 }
 
 
 class Server:
     def __init__(self, folder, env):
-        self.env = {k: v for k, v in os.environ.items() if k not in ("FOLDER", "START", "END")}
+        self.env = {k: v for k, v in os.environ.items() if k not in ("FOLDER", "START", "END", "EXTRA")}
         self.env.update(env)
         if folder:
             self.env["FOLDER"] = folder
@@ -129,6 +135,19 @@ def warm_up(hist_end, pick_day, universe=None):
     return pro, picked, spy_bill[-1], left_out
 
 
+def warm_up_only(symbol, path, hist_end):
+    """A one-coin trader (whole account, no SPY) that has been told the coin's daily closes up to hist_end. The daily
+    close is the close of the day's last hourly bar in `path` (hourly layout)."""
+    pro = Pro(monthly=False, use_spy=False, only=[symbol], slots=1)
+    days = {}
+    for r in csv.DictReader(open(path)):
+        if r["time"][:10] <= hist_end:
+            days[r["time"][:10]] = float(r["close"])
+    for day in sorted(days):
+        pro.end_day(day, {symbol: (days[day], 0.0)})
+    return pro
+
+
 def run(name, universe=None, out_tag=None):
     cfg = RUNS[name]
     tag = name if name == "sealed" else (out_tag or name)
@@ -145,7 +164,12 @@ def run(name, universe=None, out_tag=None):
         if L.fingerprint() != locked["code_sha256"]:
             raise SystemExit("the code changed after pro/locked.json was written: lock again before the sealed run")
         universe = locked["universe"]
-    pro, picked, bill, left_out = warm_up(cfg["hist_end"], cfg["pick_day"], universe)
+    only = cfg.get("only")
+    if only:
+        pro, picked, bill, left_out = warm_up_only(only, cfg["history"], cfg["hist_end"]), [only], None, []
+    else:
+        pro, picked, bill, left_out = warm_up(cfg["hist_end"], cfg["pick_day"], universe)
+    names = picked                                          # the coins whose closes the trader is told each day
     print(f"universe ({len(picked)}): {', '.join(picked)}" + (f"; left out by the data check: {left_out}"
                                                                if left_out else ""), flush=True)
     if name == "sealed":                                    # from here on the sealed period counts as used
@@ -197,23 +221,25 @@ def run(name, universe=None, out_tag=None):
             if last_day is not None and t[:10] != last_day and last_day not in ended:
                 # the 23:00 hour of the day before was missing from the data: end that day now, one hour late
                 ended.add(last_day)
-                pro.end_day(last_day, {s: (last_close[s], None) for s in pro.frozen if s in last_close},
-                            last_close["SPY"] if last_day in session_days else None,
-                            bill if last_day in session_days else None)
+                spy_day = pro.use_spy and last_day in session_days
+                pro.end_day(last_day, {s: (last_close[s], None) for s in names if s in last_close},
+                            last_close["SPY"] if spy_day else None, bill if spy_day else None)
                 decide = t >= start_at
             last_day, last_close = t[:10], close
             if t[11:] == "23:00":                            # the UTC day has ended: tell the trader
                 day = t[:10]
                 ended.add(day)
-                feed = {s: (close[s], None) for s in pro.frozen if s in close}
-                pro.end_day(day, feed, close["SPY"] if day in session_days else None,
-                            bill if day in session_days else None)
+                feed = {s: (close[s], None) for s in names if s in close}
+                spy_day = pro.use_spy and day in session_days
+                pro.end_day(day, feed, close["SPY"] if spy_day else None, bill if spy_day else None)
                 decide = t >= start_at
             if not started and t >= start_at:                # the first trading hour: one extra decision
                 decide = started = True
             if t >= start_at:
                 if not btc_sent:
                     orders["btc_hold"] = [{"action": "BUY", "symbol": "BTC-USD", "all": True}]
+                    if only:                                 # the plain comparison: buy the coin once and hold it
+                        orders["coin_hold"] = [{"action": "BUY", "symbol": only, "all": True}]
                     btc_sent = True
                 if not spy_sent and st["stock_market_open"]:
                     orders["spy_hold"] = [{"action": "BUY", "symbol": "SPY", "all": True}]
@@ -236,8 +262,12 @@ def run(name, universe=None, out_tag=None):
         final = out
     acc = final["accounts"]
     with open(os.path.join(HERE, f"{tag}_hours.csv"), "w", newline="") as f:
-        w = csv.DictWriter(f, ["time", "value", "cash", "coins", "spy", "btc_hold", "spy_hold"])
+        w = csv.DictWriter(f, ["time", "value", "cash", "coins", "spy", "btc_hold", "spy_hold"]
+                           + (["coin_hold"] if only else []))
         w.writeheader()
+        if only:
+            for h in hours:
+                h.setdefault("coin_hold", "1000.00")         # before its first fill the comparison account is cash
         w.writerows(hours)
     with open(os.path.join(HERE, f"{tag}_trades.csv"), "w", newline="") as f:
         w = csv.writer(f)
@@ -259,7 +289,8 @@ def hour_row(t, out, mirror, close):
     return {"time": t, "value": f"{mirror.cash + sum(val.values()):.2f}", "cash": f"{mirror.cash:.2f}",
             "coins": f"{sum(v for s, v in val.items() if s != 'SPY'):.2f}", "spy": f"{val.get('SPY', 0.0):.2f}",
             "btc_hold": f"{acc.get('btc_hold', {}).get('value', 1000.0):.2f}",
-            "spy_hold": f"{acc.get('spy_hold', {}).get('value', 1000.0):.2f}"}
+            "spy_hold": f"{acc.get('spy_hold', {}).get('value', 1000.0):.2f}",
+            **({"coin_hold": f"{acc['coin_hold'].get('value', 1000.0):.2f}"} if "coin_hold" in acc else {})}
 
 
 if __name__ == "__main__":
