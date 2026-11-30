@@ -1,0 +1,488 @@
+{
+ "E1": {
+  "period": [
+   "2025-03-20",
+   "2026-08-17"
+  ],
+  "results": {
+   "Pro": {
+    "end": 1088.52,
+    "growth_per_year": 0.06183636198571785,
+    "volatility": 0.09572548692333775,
+    "sharpe": 0.6747858217655031,
+    "worst_fall": -0.07522170159283159,
+    "days": 516,
+    "costs": 9.23,
+    "invested": 0.6206411959243565,
+    "sharpe_95": [
+     -0.7639722285406395,
+     2.136770423127467
+    ]
+   },
+   "Holding Bitcoin": {
+    "end": 742.16,
+    "growth_per_year": -0.19016522925407586,
+    "volatility": 0.41510706037690615,
+    "sharpe": -0.30014540960613806,
+    "worst_fall": -0.5305998297852572,
+    "days": 516
+   },
+   "Holding SPY (with dividends)": {
+    "end": 1394.4,
+    "growth_per_year": 0.2651255865187587,
+    "volatility": 0.17618080433929387,
+    "sharpe": 1.4222797714072966,
+    "worst_fall": -0.13724674234342338,
+    "days": 516
+   },
+   "Holding the 20 picked coins": {
+    "end": 539.36,
+    "growth_per_year": -0.353841523886295,
+    "volatility": 0.5774193644878254,
+    "sharpe": -0.4662131072505271,
+    "worst_fall": -0.6621199505339281,
+    "days": 516
+   },
+   "random_timing": {
+    "actual_growth_per_year": 0.07372729680048434,
+    "typical_shifted_growth_per_year": 0.13268363607384992,
+    "p_profit": 0.958041958041958,
+    "p_sharpe": 0.8471528471528471,
+    "actual_sharpe": 0.7553980790253009,
+    "typical_shifted_sharpe": 0.9375952925369543
+   }
+  }
+ },
+ "E2": {
+  "period": [
+   "2016-01-01",
+   "2026-08-17"
+  ],
+  "results": {
+   "Pro": {
+    "end": 3580.99,
+    "growth_per_year": 0.12742947482403943,
+    "volatility": 0.10259261672994316,
+    "sharpe": 1.2207104327280411,
+    "worst_fall": -0.16664892058339797,
+    "days": 3882,
+    "costs": 119.48,
+    "invested": 0.6156693934569634,
+    "sharpe_95": [
+     0.5594576645961347,
+     1.8988115360580493
+    ],
+    "growth_95": [
+     0.05321274011919578,
+     0.20271225869699572
+    ],
+    "prob_sharpe_above_zero": 0.9999435464806352
+   },
+   "Holding Bitcoin": {
+    "end": 149688.58,
+    "growth_per_year": 0.6014717621989316,
+    "volatility": 0.6606953166874601,
+    "sharpe": 1.0454839549303856,
+    "worst_fall": -0.8339900882037536,
+    "days": 3882
+   },
+   "Holding SPY (with dividends)": {
+    "end": 4569.06,
+    "growth_per_year": 0.15355775680696016,
+    "volatility": 0.17755221118456302,
+    "sharpe": 0.8936998405234178,
+    "worst_fall": -0.33717273724160834,
+    "days": 3882
+   },
+   "yearly": {
+    "2016": 0.0297,
+    "2017": 0.2623,
+    "2018": -0.0226,
+    "2019": 0.1578,
+    "2020": 0.1954,
+    "2021": 0.3885,
+    "2022": -0.1361,
+    "2023": 0.2307,
+    "2024": 0.3239,
+    "2025": 0.0236,
+    "2026": 0.0179
+   },
+   "random_timing": {
+    "actual_growth_per_year": 0.1400089687743245,
+    "typical_shifted_growth_per_year": 0.15269416219557477,
+    "p_profit": 0.6683316683316683,
+    "p_sharpe": 0.03396603396603397,
+    "actual_sharpe": 1.3329910854201978,
+    "typical_shifted_sharpe": 0.9357210455063578
+   }
+  }
+ },
+ "E3": {
+  "period": [
+   "2016-01-01",
+   "2026-08-17"
+  ],
+  "results": {
+   "as planned (cost 0.05%)": {
+    "end": 3580.99,
+    "growth_per_year": 0.12742947482403943,
+    "volatility": 0.10259261672994316,
+    "sharpe": 1.2207104327280411,
+    "worst_fall": -0.16664892058339797,
+    "days": 3882,
+    "costs": 119.48,
+    "trades": 15273,
+    "invested": 0.6156693934569634
+   },
+   "cost 0.00% per trade": {
+    "end": 3788.72,
+    "growth_per_year": 0.13342297389004232,
+    "volatility": 0.10258975447027749,
+    "sharpe": 1.2724391707701537,
+    "worst_fall": -0.1618276121253167,
+    "days": 3882,
+    "costs": 0.0,
+    "trades": 15315,
+    "invested": 0.6156390952878888
+   },
+   "cost 0.10% per trade": {
+    "end": 3383.16,
+    "growth_per_year": 0.12142131533658929,
+    "volatility": 0.10260538227236649,
+    "sharpe": 1.1684789893496574,
+    "worst_fall": -0.17136993628165975,
+    "days": 3882,
+    "costs": 230.7,
+    "trades": 15231,
+    "invested": 0.6157008804072834
+   },
+   "cost 0.25% per trade": {
+    "end": 2849.96,
+    "growth_per_year": 0.10348295731198509,
+    "volatility": 0.10266798101556045,
+    "sharpe": 1.0107237527566233,
+    "worst_fall": -0.194419607469269,
+    "days": 3882,
+    "costs": 519.38,
+    "trades": 15107,
+    "invested": 0.6158027609080989
+   },
+   "cost 0.50% per trade": {
+    "end": 2150.59,
+    "growth_per_year": 0.07465316679622669,
+    "volatility": 0.10279928279409682,
+    "sharpe": 0.7519833128224235,
+    "worst_fall": -0.24675159129116075,
+    "days": 3882,
+    "costs": 878.91,
+    "trades": 14890,
+    "invested": 0.6158200199745583
+   },
+   "cost 1.00% per trade": {
+    "end": 1223.6,
+    "growth_per_year": 0.01915513736513441,
+    "volatility": 0.10343706144958131,
+    "sharpe": 0.23531333788174605,
+    "worst_fall": -0.3432699219207963,
+    "days": 3882,
+    "costs": 1278.1,
+    "trades": 14005,
+    "invested": 0.6160604980709493
+   },
+   "coins program only": {
+    "end": 2132.26,
+    "growth_per_year": 0.07378843894494058,
+    "volatility": 0.06589621689365532,
+    "sharpe": 1.1134226081279164,
+    "worst_fall": -0.10441615668207127,
+    "days": 3882,
+    "costs": 29.7,
+    "trades": 14943,
+    "invested": 0.0664316957920957
+   },
+   "stock program only": {
+    "end": 1791.71,
+    "growth_per_year": 0.056363160753133634,
+    "volatility": 0.07180272566717595,
+    "sharpe": 0.7997410930168484,
+    "worst_fall": -0.10260517515299084,
+    "days": 3882,
+    "costs": 53.35,
+    "trades": 367,
+    "invested": 0.5601166205106026
+   },
+   "Bitcoin only, whole account (paper Table 1)": {
+    "end": 11791.21,
+    "growth_per_year": 0.26110680517723606,
+    "volatility": 0.165753031796289,
+    "sharpe": 1.482125659083678,
+    "worst_fall": -0.19034970623873027,
+    "days": 3882,
+    "costs": 266.0,
+    "trades": 1091,
+    "invested": 0.21172621128211164
+   },
+   "5 coins": {
+    "end": 4238.79,
+    "growth_per_year": 0.14544860223784628,
+    "volatility": 0.11675465316035659,
+    "sharpe": 1.2217523265280237,
+    "worst_fall": -0.20843156871654,
+    "days": 3882,
+    "costs": 153.41,
+    "trades": 4720,
+    "invested": 0.6341337124343815
+   },
+   "10 coins": {
+    "end": 3662.16,
+    "growth_per_year": 0.12980804472246033,
+    "volatility": 0.10708525977790716,
+    "sharpe": 1.1935653317508732,
+    "worst_fall": -0.18376099358149112,
+    "days": 3882,
+    "costs": 129.58,
+    "trades": 8426,
+    "invested": 0.6250647632807019
+   },
+   "30 coins": {
+    "end": 3511.2,
+    "growth_per_year": 0.12534505849456323,
+    "volatility": 0.09843440298830006,
+    "sharpe": 1.2492248761542826,
+    "worst_fall": -0.16610661012173544,
+    "days": 3882,
+    "costs": 113.96,
+    "trades": 20113,
+    "invested": 0.6093520481551682
+   },
+   "no 20% band": {
+    "end": 3695.34,
+    "growth_per_year": 0.13076649712991073,
+    "volatility": 0.1048736502241848,
+    "sharpe": 1.2246210221568683,
+    "worst_fall": -0.1709855677891965,
+    "days": 3882,
+    "costs": 142.78,
+    "trades": 19962,
+    "invested": 0.6405952635262817
+   },
+   "decisions one day late": {
+    "end": 3602.09,
+    "growth_per_year": 0.12805245531567588,
+    "volatility": 0.10521404663596837,
+    "sharpe": 1.198158099418602,
+    "worst_fall": -0.18139790234663822,
+    "days": 3882,
+    "costs": 115.34,
+    "trades": 15562,
+    "invested": 0.6168792627673935
+   },
+   "short rules only (5-30 days)": {
+    "end": 4356.0,
+    "growth_per_year": 0.1483899152051218,
+    "volatility": 0.10986159625679717,
+    "sharpe": 1.3146523532779413,
+    "worst_fall": -0.18762056156292728,
+    "days": 3882,
+    "costs": 190.98,
+    "trades": 14973,
+    "invested": 0.6290149823771977
+   },
+   "long rules only (60-360 days)": {
+    "end": 3011.86,
+    "growth_per_year": 0.10923040824567032,
+    "volatility": 0.10173394774410667,
+    "sharpe": 1.0701809410687693,
+    "worst_fall": -0.15837037285118327,
+    "days": 3882,
+    "costs": 80.05,
+    "trades": 2779,
+    "invested": 0.6046836740537784
+   }
+  }
+ },
+ "E3_after_publication": {
+  "period": [
+   "2025-03-20",
+   "2026-08-17"
+  ],
+  "results": {
+   "as planned (cost 0.05%)": {
+    "end": 1088.52,
+    "growth_per_year": 0.06183636198571785,
+    "volatility": 0.09572548692333775,
+    "sharpe": 0.6747858217655031,
+    "worst_fall": -0.07522170159283159,
+    "days": 516,
+    "costs": 9.23,
+    "trades": 2570,
+    "invested": 0.6206411959243565
+   },
+   "cost 0.00% per trade": {
+    "end": 1097.93,
+    "growth_per_year": 0.06832137751012812,
+    "volatility": 0.09572625440590231,
+    "sharpe": 0.7383968492263321,
+    "worst_fall": -0.0718143872442234,
+    "days": 516,
+    "costs": 0.0,
+    "trades": 2572,
+    "invested": 0.6206211715799042
+   },
+   "cost 0.10% per trade": {
+    "end": 1079.04,
+    "growth_per_year": 0.05528679866373998,
+    "volatility": 0.09572737615247852,
+    "sharpe": 0.6101318066543974,
+    "worst_fall": -0.07861523794064817,
+    "days": 516,
+    "costs": 18.38,
+    "trades": 2569,
+    "invested": 0.6206530317123609
+   },
+   "cost 0.25% per trade": {
+    "end": 1051.08,
+    "growth_per_year": 0.035865315079465,
+    "volatility": 0.09581700006630253,
+    "sharpe": 0.41576754912431935,
+    "worst_fall": -0.08874359045843072,
+    "days": 516,
+    "costs": 45.31,
+    "trades": 2567,
+    "invested": 0.6207487029626405
+   },
+   "cost 0.50% per trade": {
+    "end": 1006.26,
+    "growth_per_year": 0.004423728314060238,
+    "volatility": 0.09598512375891684,
+    "sharpe": 0.09407325649103349,
+    "worst_fall": -0.10520383863804394,
+    "days": 516,
+    "costs": 88.52,
+    "trades": 2561,
+    "invested": 0.6208570259237428
+   },
+   "cost 1.00% per trade": {
+    "end": 922.68,
+    "growth_per_year": -0.05533592288784095,
+    "volatility": 0.09669870085105707,
+    "sharpe": -0.5401853845048205,
+    "worst_fall": -0.1458700804086327,
+    "days": 516,
+    "costs": 168.88,
+    "trades": 2540,
+    "invested": 0.621083034052653
+   },
+   "coins program only": {
+    "end": 980.54,
+    "growth_per_year": -0.013805673590460477,
+    "volatility": 0.0502382222813201,
+    "sharpe": -0.25160581960551076,
+    "worst_fall": -0.07007727566289734,
+    "days": 516,
+    "costs": 3.48,
+    "trades": 2571,
+    "invested": 0.07955783004616354
+   },
+   "stock program only": {
+    "end": 1105.53,
+    "growth_per_year": 0.07354259469977209,
+    "volatility": 0.07101294714762459,
+    "sharpe": 1.0349431076956277,
+    "worst_fall": -0.04567851085719199,
+    "days": 516,
+    "costs": 5.64,
+    "trades": 52,
+    "invested": 0.5424809512165887
+   },
+   "Bitcoin only, whole account (paper Table 1)": {
+    "end": 944.47,
+    "growth_per_year": -0.039607954268191636,
+    "volatility": 0.09996692211431078,
+    "sharpe": -0.3540066361678616,
+    "worst_fall": -0.1529198684443741,
+    "days": 516,
+    "costs": 7.12,
+    "trades": 160,
+    "invested": 0.2092512274018794
+   },
+   "5 coins": {
+    "end": 1106.82,
+    "growth_per_year": 0.07443121634099192,
+    "volatility": 0.11022089533531884,
+    "sharpe": 0.7065384366363177,
+    "worst_fall": -0.09219674434026948,
+    "days": 516,
+    "costs": 10.73,
+    "trades": 800,
+    "invested": 0.6503835878128784
+   },
+   "10 coins": {
+    "end": 1084.77,
+    "growth_per_year": 0.05924240537728398,
+    "volatility": 0.1000526342641627,
+    "sharpe": 0.6253808947633734,
+    "worst_fall": -0.07728393858895288,
+    "days": 516,
+    "costs": 9.91,
+    "trades": 1448,
+    "invested": 0.6362428970641768
+   },
+   "30 coins": {
+    "end": 1086.29,
+    "growth_per_year": 0.06029204591221404,
+    "volatility": 0.09254029434492074,
+    "sharpe": 0.6790550700085812,
+    "worst_fall": -0.06875948500076967,
+    "days": 516,
+    "costs": 8.65,
+    "trades": 3032,
+    "invested": 0.6083595788774394
+   },
+   "no 20% band": {
+    "end": 1091.03,
+    "growth_per_year": 0.06356877106622139,
+    "volatility": 0.09844818741151366,
+    "sharpe": 0.6753927125539787,
+    "worst_fall": -0.07984367045873575,
+    "days": 516,
+    "costs": 10.67,
+    "trades": 2965,
+    "invested": 0.6439775826827114
+   },
+   "decisions one day late": {
+    "end": 1080.81,
+    "growth_per_year": 0.05651190075040424,
+    "volatility": 0.09696405907839387,
+    "sharpe": 0.6155430852642416,
+    "worst_fall": -0.08171682611400011,
+    "days": 516,
+    "costs": 8.91,
+    "trades": 2633,
+    "invested": 0.6173303634802723
+   },
+   "short rules only (5-30 days)": {
+    "end": 1081.23,
+    "growth_per_year": 0.05680243756813619,
+    "volatility": 0.10438938011270854,
+    "sharpe": 0.5815243355948849,
+    "worst_fall": -0.09534205518145256,
+    "days": 516,
+    "costs": 13.26,
+    "trades": 2609,
+    "invested": 0.6447219414420834
+   },
+   "long rules only (60-360 days)": {
+    "end": 1091.73,
+    "growth_per_year": 0.06404502623563091,
+    "volatility": 0.09297407027957069,
+    "sharpe": 0.7143082483422325,
+    "worst_fall": -0.058226825293500206,
+    "days": 516,
+    "costs": 6.15,
+    "trades": 338,
+    "invested": 0.594926332569421
+   }
+  }
+ }
+}

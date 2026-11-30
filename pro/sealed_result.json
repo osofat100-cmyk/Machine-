@@ -1,0 +1,40 @@
+{
+ "run": "sealed",
+ "universe": [
+  "BTC-USD",
+  "ETH-USD",
+  "SOL-USD",
+  "XRP-USD",
+  "BNB-USD",
+  "DOGE-USD",
+  "TRX-USD",
+  "ZEC-USD",
+  "HYPE32196-USD",
+  "ADA-USD",
+  "AVAX-USD",
+  "AAVE-USD",
+  "LTC-USD",
+  "LINK-USD",
+  "SUI20947-USD",
+  "WLD-USD",
+  "TRUMP35336-USD",
+  "NEAR-USD",
+  "UNI7083-USD"
+ ],
+ "start_at": "2026-08-25 00:00",
+ "last_hour": "2026-11-23 20:00",
+ "final": {
+  "btc_hold": 766.42,
+  "pro": 979.65,
+  "spy_hold": 942.4
+ },
+ "trades": 394,
+ "costs": 3.21,
+ "biggest_one_hour_move": {
+  "TRUMP35336-USD": 1.237,
+  "HYPE32196-USD": 1.129,
+  "UNI7083-USD": 1.114,
+  "SUI20947-USD": 1.112,
+  "WLD-USD": 1.106
+ }
+}
